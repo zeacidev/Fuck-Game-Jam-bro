@@ -44,6 +44,14 @@ public class BatSwing : MonoBehaviour
     [SerializeField] private float hitForce = 12f;
     [SerializeField] private bool logHits = true;
 
+    [Header("Audio")]
+    [Tooltip("Played once per swing when the bat hits something. One is picked at random.")]
+    [SerializeField] private AudioClip[] hitSounds;
+    [Range(0f, 1f)]
+    [SerializeField] private float hitVolume = 1f;
+    [Tooltip("Random pitch range so repeated hits don't sound identical.")]
+    [SerializeField] private Vector2 pitchRange = new Vector2(0.9f, 1.1f);
+
     [Header("Events")]
     public UnityEvent onSwing;
     public UnityEvent<Collider> onHit;
@@ -52,6 +60,7 @@ public class BatSwing : MonoBehaviour
     private Quaternion restLocalRot;
     private bool swinging;
     private float nextSwingTime;
+    private AudioSource audioSource;
 
     private void Awake()
     {
@@ -60,6 +69,14 @@ public class BatSwing : MonoBehaviour
 
         if (aimOrigin == null && Camera.main != null)
             aimOrigin = Camera.main.transform;
+
+        // Use an AudioSource on the bat, or add one automatically.
+        audioSource = GetComponent<AudioSource>();
+        if (audioSource == null)
+            audioSource = gameObject.AddComponent<AudioSource>();
+
+        audioSource.playOnAwake = false;
+        audioSource.spatialBlend = 0f; // 2D, the bat is held by the player
     }
 
     private void OnDisable()
@@ -143,10 +160,13 @@ public class BatSwing : MonoBehaviour
 
         Collider[] hits = Physics.OverlapCapsule(start, end, radius, hitMask, QueryTriggerInteraction.Ignore);
         Transform myRoot = transform.root;
+        bool hitSomething = false;
 
         foreach (var col in hits)
         {
             if (col.transform.root == myRoot) continue; // don't hit ourselves
+
+            hitSomething = true;
 
             if (col.attachedRigidbody != null)
                 col.attachedRigidbody.AddForceAtPosition(dir * hitForce, col.ClosestPoint(start), ForceMode.Impulse);
@@ -161,6 +181,21 @@ public class BatSwing : MonoBehaviour
                 Destroy(col.gameObject);
             }
         }
+
+        // One sound per swing, no matter how many colliders were hit
+        if (hitSomething)
+            PlayHitSound();
+    }
+
+    private void PlayHitSound()
+    {
+        if (hitSounds == null || hitSounds.Length == 0 || audioSource == null) return;
+
+        AudioClip clip = hitSounds[Random.Range(0, hitSounds.Length)];
+        if (clip == null) return;
+
+        audioSource.pitch = Random.Range(pitchRange.x, pitchRange.y);
+        audioSource.PlayOneShot(clip, hitVolume);
     }
 
     private void OnDrawGizmosSelected()
