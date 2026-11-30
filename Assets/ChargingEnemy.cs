@@ -1,4 +1,3 @@
-
 using System.Collections;
 using UnityEngine;
 
@@ -41,15 +40,26 @@ public class ChargingEnemy : MonoBehaviour
 
     private Vector3 leapDirection;
 
+    // Shared by all enemies so they don't each search the scene.
+    private static Transform cachedPlayer;
+
     private void Awake()
     {
         rb = GetComponent<Rigidbody>();
+
+        // Keeps a manual assignment if you set one in the Inspector.
+        if (player == null)
+            FindPlayer();
     }
 
     private void Update()
     {
+        // Retry if the player doesn't exist yet or was destroyed (respawn, etc.)
         if (player == null)
+        {
+            FindPlayer();
             return;
+        }
 
         float distance = HorizontalDistance(
             transform.position,
@@ -118,6 +128,9 @@ public class ChargingEnemy : MonoBehaviour
         // Reset before collision callbacks update grounded status.
         isGrounded = false;
 
+        if (player == null)
+            return;
+
         if (state == EnemyState.Approaching)
         {
             MoveTowardsPlayer();
@@ -133,6 +146,35 @@ public class ChargingEnemy : MonoBehaviour
             velocity.z = 0f;
 
             rb.linearVelocity = velocity;
+        }
+    }
+
+    private void FindPlayer()
+    {
+        // Reuse the cached player if it's still alive.
+        if (cachedPlayer != null)
+        {
+            player = cachedPlayer;
+            return;
+        }
+
+        // Option 1: by tag (make sure your player has the "Player" tag).
+        GameObject found = GameObject.FindWithTag("Player");
+
+        if (found != null)
+        {
+            cachedPlayer = found.transform;
+            player = cachedPlayer;
+            return;
+        }
+
+        // Option 2: fallback, find by component.
+        PlayerHealth health = FindFirstObjectByType<PlayerHealth>();
+
+        if (health != null)
+        {
+            cachedPlayer = health.transform;
+            player = cachedPlayer;
         }
     }
 
