@@ -25,13 +25,166 @@ public class EnemyMolotovThrower : MonoBehaviour
     public bool highArc = false;              // true = lobbed, false = flatter throw
     public bool leadTarget = true;            // aim where the player is going
     public float aimInaccuracy = 0.75f;       // random offset in meters so it isn't pixel perfect
-    public float cooldown = 6f;
+    public float cooldown = 3.5f;
     public float turnSpeed = 8f;
+
+    [Header("Movement")]
+    public float runSpeed = 5.5f;
+    public float chaseRange = 45f;        // starts running at the player from this far
+    public float stopDistance = 8f;       // stops closing in here (keep above minRange)
+    public float weaveAmount = 0.5f;      // sideways zig-zag while running
+    public float weaveFrequency = 2.5f;
+
+    [Header("Bat Hits")]
+    public int hitsToKill = 3;            // total bat hits: the first one stuns, the rest finish him
+    public float stunTime = 2.5f;
+    public float slideSpeed = 7f;         // knockback slide away from the player
+    public float slideTime = 0.4f;
+    public float fallTime = 0.15f;
+    public Color stunnedTint = new Color(1f, 0.9f, 0.2f);
+
+    Rigidbody rb;
+    float weavePhase;
+    bool stunned;
+    float stunEnd;
+    float stunElapsed;
+    int hits;
+    Vector3 slideVel;
+    Quaternion uprightRot, lyingRot;
+    RigidbodyConstraints savedConstraints;
+    Renderer rend;
+    MaterialPropertyBlock mpb;
 
     float nextThrowTime;
     bool throwing;
     Vector3 lastTargetPos;
     Vector3 targetVelocity;
+
+    void Awake()
+    {
+        rb = GetComponent<Rigidbody>();
+        rend = GetComponentInChildren<Renderer>();
+        if (rb != null) rb.constraints |= RigidbodyConstraints.FreezeRotation;
+        weavePhase = Random.value * 6.28f;
+    }
+
+    void FixedUpdate()
+    {
+        if (rb == null) return;
+
+        if (stunned)
+        {
+            if (Time.time >= stunEnd) { EndStun(); return; }
+
+            slideVel = Vector3.MoveTowards(slideVel, Vector3.zero, (slideSpeed / Mathf.Max(slideTime, 0.01f)) * Time.fixedDeltaTime);
+            Vector3 sv = rb.linearVelocity;
+            sv.x = slideVel.x;
+            sv.z = slideVel.z;
+            rb.linearVelocity = sv;
+            rb.angularVelocity = Vector3.zero;
+
+            stunElapsed += Time.fixedDeltaTime;
+            float k = Mathf.Clamp01(stunElapsed / Mathf.Max(fallTime, 0.01f));
+            rb.MoveRotation(Quaternion.Slerp(uprightRot, lyingRot, k));
+            return;
+        }
+
+        if (target == null) return;
+
+        Vector3 to = target.position - transform.position;
+        to.y = 0f;
+        float dist = to.magnitude;
+
+        Vector3 vel = rb.isKinematic ? Vector3.zero : rb.linearVelocity;
+
+        if (dist > chaseRange || dist <= stopDistance || dist < 0.01f)
+        {
+            vel.x = 0f;
+            vel.z = 0f;
+            if (!rb.isKinematic) rb.linearVelocity = vel;
+            return;
+        }
+
+        // Keeps running even while winding up / throwing.
+        Vector3 dir = to / dist;
+        Vector3 side = Vector3.Cross(Vector3.up, dir);
+        float weave = Mathf.Sin(Time.time * weaveFrequency + weavePhase) * weaveAmount;
+        Vector3 move = (dir + side * weave).normalized * runSpeed;
+
+        if (rb.isKinematic)
+        {
+            rb.MovePosition(rb.position + move * Time.fixedDeltaTime);
+        }
+        else
+        {
+            vel.x = move.x;
+            vel.z = move.z;
+            rb.linearVelocity = vel;
+        }
+
+        if (dist > maxRange)
+        {
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), turnSpeed * Time.fixedDeltaTime);
+        }
+    }
+
+    // Called by BatSwing (SendMessageUpwards).
+    public void OnBatHit()
+    {
+        hits++;
+        if (hits >= hitsToKill && stunned)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        // Slide backwards, away from the player
+        Vector3 away = -transform.forward;
+        if (target != null) away = transform.position - target.position;
+        away.y = 0f;
+        away = away.sqrMagnitude > 0.001f ? away.normalized : -transform.forward;
+        slideVel = away * slideSpeed;
+        stunEnd = Time.time + stunTime;
+
+        if (!stunned) BeginStun();
+        else if (hits >= hitsToKill) Destroy(gameObject);
+    }
+
+    void BeginStun()
+    {
+        StopAllCoroutines();
+        throwing = false;
+        stunned = true;
+        stunElapsed = 0f;
+        savedConstraints = rb.constraints;
+        rb.constraints = RigidbodyConstraints.None;
+
+        float yaw = transform.eulerAngles.y;
+        uprightRot = Quaternion.Euler(0f, yaw, 0f);
+        lyingRot = uprightRot * Quaternion.Euler(0f, 0f, 90f);
+
+        if (rend != null)
+        {
+            if (mpb == null) mpb = new MaterialPropertyBlock();
+            rend.GetPropertyBlock(mpb);
+            mpb.SetColor("_BaseColor", stunnedTint);
+            mpb.SetColor("_Color", stunnedTint);
+            rend.SetPropertyBlock(mpb);
+        }
+    }
+
+    void EndStun()
+    {
+        stunned = false;
+        hits = 0;
+        rb.constraints = savedConstraints;
+        rb.position += Vector3.up * 0.5f;
+        rb.rotation = uprightRot;
+        rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
+        if (rend != null) rend.SetPropertyBlock(null);
+        nextThrowTime = Time.time + 1f;
+    }
 
     void Start()
     {
@@ -56,6 +209,7 @@ public class EnemyMolotovThrower : MonoBehaviour
         }
         lastTargetPos = target.position;
 
+        if (stunned) return;
         if (throwing) return;
 
         float dist = Vector3.Distance(transform.position, target.position);

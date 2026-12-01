@@ -159,7 +159,10 @@ MonoBehaviour:
   moveSpeed: 4
   rotationSpeed: 8
   chargeTime: 1.5
-  leapSpeed: 10
-  jumpForce: 6
+  leapSpeed: 15
+  jumpForce: 8
   damage: 15
   recoveryTime: 5
+  stunTime: 3
+  fallTime: 0.2
+  stunnedTint: {r: 1, g: 0.9, b: 0.2, a: 1}

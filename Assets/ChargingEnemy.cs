@@ -9,7 +9,8 @@ public class ChargingEnemy : MonoBehaviour
         Approaching,
         Charging,
         Leaping,
-        Recovering
+        Recovering,
+        Stunned
     }
 
     [Header("Detection")]
@@ -30,6 +31,18 @@ public class ChargingEnemy : MonoBehaviour
     [Header("Recovery")]
     [SerializeField] private float recoveryTime = 5f;
 
+    [Header("Wall Stun")]
+    [SerializeField] private float stunTime = 3f;
+    [SerializeField] private float fallTime = 0.2f;
+    [SerializeField] private Color stunnedTint = new Color(1f, 0.9f, 0.2f);
+
+    private float stunElapsed;
+    private Quaternion uprightRot;
+    private Quaternion lyingRot;
+    private Renderer rend;
+    private MaterialPropertyBlock mpb;
+    private RigidbodyConstraints savedConstraints;
+
     private Rigidbody rb;
     private EnemyState state = EnemyState.Idle;
 
@@ -46,6 +59,7 @@ public class ChargingEnemy : MonoBehaviour
     private void Awake()
     {
         rb = GetComponent<Rigidbody>();
+        rend = GetComponentInChildren<Renderer>();
 
         // Keeps a manual assignment if you set one in the Inspector.
         if (player == null)
@@ -110,6 +124,15 @@ public class ChargingEnemy : MonoBehaviour
 
                 break;
 
+            case EnemyState.Stunned:
+
+                timer -= Time.deltaTime;
+
+                if (timer <= 0f)
+                    EndStun();
+
+                break;
+
             case EnemyState.Recovering:
 
                 timer -= Time.deltaTime;
@@ -134,6 +157,19 @@ public class ChargingEnemy : MonoBehaviour
         if (state == EnemyState.Approaching)
         {
             MoveTowardsPlayer();
+        }
+        else if (state == EnemyState.Stunned)
+        {
+            Vector3 sv = rb.linearVelocity;
+            sv.x = 0f;
+            sv.z = 0f;
+            rb.linearVelocity = sv;
+            rb.angularVelocity = Vector3.zero;
+
+            // Topple over onto its side and stay down.
+            stunElapsed += Time.fixedDeltaTime;
+            float k = Mathf.Clamp01(stunElapsed / Mathf.Max(fallTime, 0.01f));
+            rb.MoveRotation(Quaternion.Slerp(uprightRot, lyingRot, k));
         }
         else if (state == EnemyState.Charging ||
                  state == EnemyState.Idle ||
@@ -304,31 +340,11 @@ public class ChargingEnemy : MonoBehaviour
         if (Mathf.Abs(normal.y) > 0.5f)
             return;
 
-        // Reflect the HORIZONTAL direction.
-        Vector3 horizontalNormal = new Vector3(
-            normal.x,
-            0f,
-            normal.z
-        ).normalized;
+        // Don't stun on bumping into other enemies.
+        if (collision.collider.GetComponentInParent<ChargingEnemy>() != null)
+            return;
 
-        leapDirection = Vector3.Reflect(
-            leapDirection,
-            horizontalNormal
-        ).normalized;
-
-        // Preserve the vertical velocity!
-        // This means the enemy keeps falling naturally.
-        float currentHorizontalSpeed = new Vector3(
-            rb.linearVelocity.x,
-            0f,
-            rb.linearVelocity.z
-        ).magnitude;
-
-        rb.linearVelocity = new Vector3(
-            leapDirection.x * currentHorizontalSpeed,
-            rb.linearVelocity.y,
-            leapDirection.z * currentHorizontalSpeed
-        );
+        BeginStun();
     }
 
     private void StopLeap()
@@ -338,6 +354,54 @@ public class ChargingEnemy : MonoBehaviour
         rb.linearVelocity = Vector3.zero;
 
         timer = recoveryTime;
+    }
+
+    // Called by BatSwing (SendMessageUpwards). Only a stunned enemy can be killed.
+    public void OnBatHit()
+    {
+        if (state == EnemyState.Stunned)
+            Destroy(gameObject);
+    }
+
+    private void BeginStun()
+    {
+        StopAllCoroutines();
+
+        state = EnemyState.Stunned;
+        savedConstraints = rb.constraints;
+        rb.constraints = RigidbodyConstraints.None;
+        timer = stunTime;
+        stunElapsed = 0f;
+
+        Vector3 v = rb.linearVelocity;
+        rb.linearVelocity = new Vector3(0f, v.y, 0f);
+
+        float yaw = rb.rotation.eulerAngles.y;
+        uprightRot = Quaternion.Euler(0f, yaw, 0f);
+        lyingRot = uprightRot * Quaternion.Euler(0f, 0f, 90f);
+
+        if (rend != null)
+        {
+            if (mpb == null) mpb = new MaterialPropertyBlock();
+            rend.GetPropertyBlock(mpb);
+            mpb.SetColor("_BaseColor", stunnedTint);
+            mpb.SetColor("_Color", stunnedTint);
+            rend.SetPropertyBlock(mpb);
+        }
+    }
+
+    private void EndStun()
+    {
+        rb.constraints = savedConstraints;
+        rb.position += Vector3.up * 0.5f;
+        rb.rotation = uprightRot;
+        rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
+
+        if (rend != null)
+            rend.SetPropertyBlock(null);
+
+        state = EnemyState.Idle;
     }
 
     public void Stun(float duration)

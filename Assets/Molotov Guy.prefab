@@ -144,8 +144,13 @@ MonoBehaviour:
   highArc: 0
   leadTarget: 1
   aimInaccuracy: 0.5
-  cooldown: 6
+  cooldown: 3.5
   turnSpeed: 14.36
+  runSpeed: 5.5
+  chaseRange: 45
+  stopDistance: 8
+  weaveAmount: 0.5
+  weaveFrequency: 2.5
 --- !u!54 &-297577538079596597
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -171,7 +176,7 @@ Rigidbody:
   m_UseGravity: 1
   m_IsKinematic: 0
   m_Interpolate: 0
-  m_Constraints: 80
+  m_Constraints: 112
   m_CollisionDetection: 0
 --- !u!1 &2881469315958597176
 GameObject:

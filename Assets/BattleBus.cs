@@ -4,6 +4,8 @@ public class BattleBus : MonoBehaviour
 {
     public float speed = 10f;
     public int Wave = 1;
+    public bool increaseWaveOnRespawn = true;
+
     public Transform startPOS;
     public Transform dropPoint;
     public Transform endPOS;
@@ -15,22 +17,46 @@ public class BattleBus : MonoBehaviour
 
     public bool droppedYet = false;
 
+    // Saved world positions, so they can't move with the bus
+    Vector3 startPosition;
+    Vector3 dropPosition;
+    Vector3 endPosition;
+
+    void Awake()
+    {
+        startPosition = startPOS.position;
+        dropPosition = dropPoint.position;
+        endPosition = endPOS.position;
+    }
+
     void Start()
+    {
+        ResetBus();
+    }
+
+    // Teleports the bus back to the start and runs the route again
+    public void Respawn()
+    {
+        if (increaseWaveOnRespawn)
+            Wave++;
+
+        gameObject.SetActive(true);
+        ResetBus();
+    }
+
+    void ResetBus()
     {
         waveEnemyAmount = 10 * Wave;
         droppedYet = false;
-        transform.position = startPOS.position;
+        transform.position = startPosition; // instant teleport to the original spawn point
     }
 
     void Update()
     {
-        // Pick the current target based on the bus's state
-        Vector3 target = droppedYet ? endPOS.position : dropPoint.position;
+        Vector3 target = droppedYet ? endPosition : dropPosition;
 
-        // MoveTowards returns the new position, so it must be assigned
         transform.position = Vector3.MoveTowards(transform.position, target, speed * Time.deltaTime);
 
-        // Check arrival
         if (transform.position == target)
         {
             if (!droppedYet)
@@ -40,7 +66,7 @@ public class BattleBus : MonoBehaviour
             }
             else
             {
-                Destroy(gameObject); // reached the end, remove the bus
+                gameObject.SetActive(false); // hidden until the next Respawn()
             }
         }
     }
@@ -50,8 +76,6 @@ public class BattleBus : MonoBehaviour
         for (int i = 0; i < amount; i++)
         {
             GameObject prefab = Random.value < 0.5f ? fireEnemy : torpido;
-
-            // Small random offset so enemies don't stack on one point
             Vector3 offset = new Vector3(Random.Range(-2f, 2f), 0f, Random.Range(-2f, 2f));
             Instantiate(prefab, transform.position + offset, Quaternion.identity);
         }
