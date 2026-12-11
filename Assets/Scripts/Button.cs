@@ -3,23 +3,27 @@ using UnityEngine.SceneManagement;
 
 public class Button : MonoBehaviour
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
-    {
-
-    }
-
-    // Update is called once per frame
-    void Update()
-    {
-
-    }
     public void LoadScene(string sceneName)
     {
+        Debug.Log("LoadScene called with: '" + sceneName + "'");
+
+        if (sceneName == "Level 1")
+        {
+            // Starting from the menu always means a fresh first day.
+            // The menu music keeps playing, MusicShit just fades it down to a quiet level.
+            BattleBusSpawner.ResetDays();
+        }
+
         SceneManager.LoadScene(sceneName);
     }
+
     public void Quit()
     {
+        if (MusicShit.Instance != null)
+        {
+            MusicShit.Instance.StopMusic();
+        }
+
         Application.Quit();
     }
 }

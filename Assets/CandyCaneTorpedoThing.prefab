@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 4452749115484145645}
   - component: {fileID: 1514830483195509353}
   - component: {fileID: 782719158291515700}
+  - component: {fileID: 2081338729457216597}
   m_Layer: 0
   m_Name: CandyCaneTorpedoThing
   m_TagString: Untagged
@@ -166,3 +167,26 @@ MonoBehaviour:
   stunTime: 3
   fallTime: 0.2
   stunnedTint: {r: 1, g: 0.9, b: 0.2, a: 1}
+--- !u!114 &2081338729457216597
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6132218222662227599}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13d30e8dc6023a543beaa554bdbd85e3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ParachuteDescent
+  parachutePrefab: {fileID: 8822447632292745483, guid: 5ee2ed1cfde9b3e4b919d89285d1a972, type: 3}
+  pivot: {x: 0, y: 0.6, z: 0}
+  pivotRotation: {x: 0, y: 0, z: 0}
+  parachuteScale: 0.5
+  followEnemyYaw: 1
+  openTime: 0.25
+  closeTime: 0.12
+  fallSpeed: 2.5
+  deployVelocity: 3
+  groundCheckDistance: 0.25
+  onlyFirstDrop: 1
